@@ -93,10 +93,9 @@ pub fn lyrics_console(ui: &mut Ui, area: Rect, radius: f32, extra: &Extras) -> R
     };
     let area = area.shrink(8.);
     let style = TextStyle::new(12.).mono().weight(Weight::Semibold);
-    if let Some(title) = fitted(ui, &title, &style, area.width() - 20.) {
-        let title = ui.layout_text(&title, &style);
-        ui.painter().text(area.min + vec2(8., 2.), &title, muted_color());
-    }
+    let clipped = fitted(ui, &title, &style, area.width() - 20.);
+    let title = ui.layout_text(clipped.as_deref().map_or(title.as_str(), String::as_str), &style);
+    ui.painter().text(area.min + vec2(8., 2.), &title, muted_color());
     let y = area.top() + 20.;
     ui.painter().line(vec2(area.left() + 4., y), vec2(area.right() - 4., y), 1., accent.fade(0.48 * neon(extra)));
     Rect { min: vec2(area.left(), y + 3.), ..area }
