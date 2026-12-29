@@ -133,7 +133,8 @@ impl Desk {
             if skin == Skin::Apple && !matches!(var, "--button-radius" | "--cover-radius" | "--cover-size" | "--cover-space") {
                 continue;
             }
-            if skin == Skin::Edgerunners && matches!(var, "--refraction" | "--edge-light") {
+            // Chamfer depths still accept CSS overrides, separately from rounded cover corners.
+            if skin == Skin::Edgerunners && matches!(var, "--radius" | "--button-radius") {
                 continue;
             }
             let usual = usual[n].unwrap_or(least);

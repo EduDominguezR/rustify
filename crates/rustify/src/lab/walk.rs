@@ -26,6 +26,8 @@ impl App for Demo {
         self.0.shell(ctx, self.1);
         if chrome::AS_ELSEWHERE.get() && (css::apple() || css::spotify()) {
             chrome::strip_in_line(ctx, false, false, true);
+        } else if chrome::AS_ELSEWHERE.get() && css::edgerunners() && !self.0.v.fullscreen {
+            chrome::strip(ctx, false, false);
         }
         self.0.copy_debug_info(ctx, None, info);
         self.0.share(ctx, None);
@@ -7893,13 +7895,26 @@ async fn pictures_of_the_themes() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn edgerunners_transport_and_panels() {
+    chrome::AS_ELSEWHERE.set(true);
     for (size, tag) in [(NORMAL, "normal"), (SMALL, "small")] {
         let mut w = Walk::playing(size).await;
         w.app.0.set_skin(&mut w.host.ctx, Skin::Edgerunners);
         w.go(Route::home()).await;
         assert!(w.desk_ref().v.floating[0].bottom() < w.page().top());
+        let title = w.node("Close window").unwrap().rect;
+        assert!(title.bottom() < w.desk_ref().v.floating[0].top());
+        let profile = w.node("Profile and settings").unwrap().rect;
+        assert!(profile.right() < w.host.ctx.screen.right() - 20.);
         w.save(&format!("edgerunners-{tag}-home"));
         w.go(list("m_rain")).await;
+        let back = w.node("Back").unwrap().id;
+        w.host.ctx.focus_with_keys(back);
+        w.tap(Key::Enter);
+        w.wait().await;
+        assert_eq!(w.desk_ref().route, Route::home());
+        w.click("Forward");
+        w.wait().await;
+        assert_eq!(w.desk_ref().route, list("m_rain"));
         w.save(&format!("edgerunners-{tag}-playlist"));
         for (label, pane, key) in [("Lyrics", Pane::Lyrics, "lyrics"), ("Queue", Pane::Queue, "queue")] {
             if w.find(label).is_none() {
@@ -7935,6 +7950,7 @@ async fn edgerunners_transport_and_panels() {
         w.desk().extra.set_theme_setting("lyrics-highlight", None);
         w.desk().extra.set_theme_setting("glitch", None);
     }
+    chrome::AS_ELSEWHERE.set(false);
 }
 
 /// The update offer and the release notes in every theme, dark and light.

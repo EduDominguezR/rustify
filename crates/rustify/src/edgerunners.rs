@@ -12,7 +12,9 @@ pub const EDGERUNNERS_SETTINGS: &[Setting] = &[
     Setting::choice("lyrics-highlight", "Lyrics highlight", &["Cyan", "Yellow"]),
 ];
 
-const NAV: f32 = 44.;
+const NAV_TARGET: f32 = 44.;
+const NAV_GAP: f32 = 6.;
+const NAV_PAD: f32 = 6.;
 pub const PAGE_PAD: f32 = 16.;
 const GLITCH_SECONDS: f64 = 0.20;
 
@@ -20,8 +22,23 @@ fn fits_inspector(screen: Rect, width: f32, gap: f32) -> bool {
     screen.width() >= RAIL + PAGE_MIN + width + 4. * gap
 }
 
-fn cut(radius: f32) -> Corner {
+pub fn cut(radius: f32) -> Corner {
     Corner::Exact { radius: vec2(radius, radius), power: 1. }
+}
+
+fn navigation_cells(area: Rect, radius: f32, field_height: f32) -> [Rect; 6] {
+    let inset = radius.min(area.height() * 0.5) + NAV_PAD;
+    let left = area.left() + inset;
+    let right = area.right() - inset;
+    let button = |x| rect(x, area.center().y - NAV_TARGET * 0.5, NAV_TARGET, NAV_TARGET);
+    let back = button(left);
+    let forward = button(back.right());
+    let home = button(forward.right() + NAV_GAP);
+    let profile = button(right - NAV_TARGET);
+    let friends = button(profile.left() - NAV_GAP - NAV_TARGET);
+    let search = rect(home.right() + NAV_GAP, area.center().y - field_height * 0.5,
+        friends.left() - home.right() - 2. * NAV_GAP, field_height);
+    [back, forward, home, search, friends, profile]
 }
 
 pub fn face(p: &mut Painter<'_>, area: Rect, radius: f32, t: css::CustomTheme) {
@@ -30,7 +47,7 @@ pub fn face(p: &mut Painter<'_>, area: Rect, radius: f32, t: css::CustomTheme) {
     let border = t.surface_border.unwrap_or(Color::TRANSPARENT);
     let opacity = t.surface_opacity.unwrap_or(1.);
     p.gradient(area, cut(radius), top.fade(opacity), bottom.fade(opacity), vec2(0., 1.));
-    p.stroke(area, cut(radius), 1., border.fade(opacity))
+    rim(p, area, radius, border.fade(opacity))
 }
 
 fn neon(extra: &Extras) -> f32 {
@@ -58,7 +75,10 @@ fn pulse(ctx: &mut Context, id: Id, enabled: bool, trigger: bool) -> f32 {
 }
 
 fn rim(p: &mut Painter<'_>, area: Rect, radius: f32, color: Color) {
-    p.stroke(area.shrink(0.5), cut((radius - 0.5).max(0.)), 1., color)
+    // Inset the stroke, including the diagonal, so it stays inside the clipped face.
+    let depth = radius.min(area.width().min(area.height()) * 0.5);
+    let inset = (2. - std::f32::consts::SQRT_2) * 0.5;
+    p.stroke(area.shrink(0.5), cut((depth - inset).max(0.)), 1., color)
 }
 
 fn console_color() -> Color {
@@ -161,7 +181,7 @@ pub fn segments(control: Segmented<'_>) -> Segmented<'_> {
     control.track_color(track).thumb_color(thumb)
 }
 
-fn panel(ctx: &mut Context, id: &str, area: Rect, radius: f32, pad: f32, opacity: f32, draw: impl FnOnce(&mut Ui)) {
+fn panel(ctx: &mut Context, id: &str, area: Rect, radius: f32, pad: f32, opacity: f32, colors: css::CustomTheme, draw: impl FnOnce(&mut Ui)) {
     let area = area.snap(ctx.pixels_per_point);
     let id = Id::new(("panel", Id::new(id).0));
     let layer = ctx.layer(id, Order::Bar);
@@ -171,7 +191,7 @@ fn panel(ctx: &mut Context, id: &str, area: Rect, radius: f32, pad: f32, opacity
     ui.opacity = opacity;
     let mut p = ui.painter();
     let mask = p.add_mask(area, cut(radius), false, Default::default());
-    face(&mut p, area, radius, css::active());
+    face(&mut p, area, radius, colors);
     ui.mask = mask;
     draw(&mut ui)
 }
@@ -179,6 +199,7 @@ fn panel(ctx: &mut Context, id: &str, area: Rect, radius: f32, pad: f32, opacity
 impl Desk {
     pub fn edgerunners_layout(&mut self, ctx: &mut Context, glow: ImageId) {
         let (s, t) = (ctx.screen, self.look);
+        let colors = css::active();
         let gap = t.gap;
         background_bleed(ctx, glow, accent_color(), 0.);
         self.theme_picture(ctx);
@@ -196,10 +217,11 @@ impl Desk {
         let expand = shell::player_slide(ctx, self.v.expanded);
         let chrome = (1. - 2. * expand).max(0.);
         let shown = chrome * (1. - mix_full);
-        let top = if self.v.fullscreen { gap } else { chrome::top_inset(42.) };
+        let top = if self.v.fullscreen { s.top() } else { chrome::title_bottom(ctx) } + gap;
         let small = s.width() - 2. * gap < playback::SMALL_BAR;
-        let bar = rect(s.left() + gap, top, s.width() - 2. * gap, if small { 104. } else { 84. });
-        let nav = rect(bar.left(), bar.bottom() + gap, bar.width(), NAV);
+        let ppp = ctx.pixels_per_point;
+        let bar = rect(s.left() + gap, top, s.width() - 2. * gap, if small { 104. } else { 84. }).snap(ppp);
+        let nav = rect(bar.left(), bar.bottom() + gap, bar.width(), NAV_TARGET.max(ctx.theme.control_height) + 2. * NAV_PAD).snap(ppp);
         let y = nav.bottom() + gap;
         let bottom = s.bottom() - gap;
 
@@ -212,17 +234,17 @@ impl Desk {
         let width = self.inspector_width(max);
         let inspector_top = lerp(y, top, expand);
         let inspector = rect(s.right() - (width + gap) * pane, inspector_top, width, bottom - inspector_top);
-        let side = if dock && pane > 0.001 { width * pane + gap } else { 0. };
+        let side = if dock { (bar.right() - inspector.left() + gap).max(0.) } else { 0. };
         let most = s.width() - PAGE_MIN - 3. * gap;
         let (edge, room) = self.fit_library(ctx, most, (side > 0.).then_some(side), alone || mix_full > 0.001 || self.v.expanded);
         let fold = ctx.animate_bool(Id::new("library-fold"), self.v.rail, SLIDE).clamp(0., 1.);
-        let shelf = rect(bar.left(), y, lerp(self.library_width(room), RAIL, fold), bottom - y);
+        let shelf = rect(bar.left(), y, lerp(self.library_width(room), RAIL, fold), bottom - y).snap(ppp);
         let mix = self.mix_place(s, shelf.right(), (y, bottom), mix_t, mix_full);
         let mut right = bar.right() - side;
         if editing && mix.docked.left() - shelf.right() - 2. * gap >= PAGE_MIN {
             right = right.min(mix.docked.left() - gap);
         }
-        let page = Rect { min: vec2(shelf.right() + gap, y), max: vec2(right, bottom) };
+        let page = Rect { min: vec2(shelf.right() + gap, y), max: vec2(right, bottom) }.snap(ppp);
         self.v.floating = [Rect::default(); 5];
         if editing {
             self.v.floating[4] = mix.now;
@@ -232,18 +254,19 @@ impl Desk {
         self.dj.anchor = dj::NOWHERE;
         if chrome > 0.001 {
             self.v.floating[0] = bar;
-            panel(ctx, "player", bar, t.radius, 0., chrome, |ui| self.player_bar(ui, bar, small));
+            let border = colors.surface_border.unwrap_or(Color::TRANSPARENT).lerp(accent_color(), 0.42 * neon(&self.extra));
+            let player = css::CustomTheme { surface_border: Some(border), ..colors };
+            panel(ctx, "player", bar, t.radius, 0., chrome, player, |ui| self.player_bar(ui, bar, small));
             let nav_shown = if editing { chrome } else { shown };
-            face(&mut ctx.background(), nav, t.radius, css::active());
-            self.toolbar(ctx, nav.shrink2(vec2(12., 0.)), nav_shown, 1.);
+            self.edgerunners_navigation(ctx, nav, nav_shown);
             self.transport_edge(ctx, bar, nav, chrome);
         }
         if shown > 0.001 && !alone {
-            panel(ctx, "library", shelf, t.radius, 0., shown, |ui| {
+            panel(ctx, "library", shelf, t.radius, 0., shown, colors, |ui| {
                 if fold > 0.5 { self.rail(ui) } else { self.shelf(ui) }
             });
             self.library_drop_target(ctx, shelf, t.radius);
-            face(&mut ctx.background(), page, t.radius, css::active());
+            face(&mut ctx.background(), page, t.radius, colors);
             let body = page.shrink2(vec2(PAGE_PAD, 0.));
             self.content(ctx, body, shown, (12., 12.), (12., 12.), (0., 0.), 1., 0.);
         }
@@ -261,14 +284,13 @@ impl Desk {
             if !alone && mix_full < 0.001 && mix_t >= 0.999 {
                 self.mix_edge(ctx, &mix)
             }
-            panel(ctx, "mix-panel", mix.now, t.radius, 0., 1. - expand, |ui| self.mix_panel(ui));
+            panel(ctx, "mix-panel", mix.now, t.radius, 0., 1. - expand, colors, |ui| self.mix_panel(ui));
         }
         if pane > 0.001 {
-            panel(ctx, "inspector", inspector, t.radius, 16., 1., |ui| {
-                let color = if self.v.last_pane == Pane::Lyrics { accent_color() } else { css::edgerunners_signal() };
-                rim(&mut ui.painter(), inspector, t.radius, color.fade(neon(&self.extra) * pane));
-                self.inspector(ui)
-            });
+            let color = if self.v.last_pane == Pane::Lyrics { accent_color() } else { css::edgerunners_signal() };
+            let border = colors.surface_border.unwrap_or(Color::TRANSPARENT).lerp(color, neon(&self.extra) * pane);
+            let colors = css::CustomTheme { surface_border: Some(border), ..colors };
+            panel(ctx, "inspector", inspector, t.radius, 16., 1., colors, |ui| self.inspector(ui));
         }
         self.inspector_edge(ctx, inspector, resize, max);
         self.recent_searches(ctx);
@@ -278,6 +300,41 @@ impl Desk {
         self.tempo_menu(ctx);
         self.mix_menu(ctx);
         self.leave_mix(ctx)
+    }
+
+    fn edgerunners_navigation(&mut self, ctx: &mut Context, area: Rect, shown: f32) {
+        let radius = self.look.radius;
+        let colors = css::active();
+        panel(ctx, "edgerunners-navigation", area, radius, 0., shown, colors, |ui| {
+            let [back, forward, home, search, friends, profile] =
+                navigation_cells(ui.available(), radius, ui.ctx.theme.control_height);
+            self.v.floating[1..4].copy_from_slice(&[back.union(forward), home.union(search), friends.union(profile)]);
+            for (area, glyph, label, ready, go) in [
+                (back, Icon::ChevronLeft, "Back", !self.v.past.is_empty(), Self::history_back as fn(&mut Self)),
+                (forward, Icon::ChevronRight, "Forward", !self.v.forward.is_empty(), Self::history_forward),
+            ] {
+                if ready {
+                    if icon(ui, label, area, glyph, tr(label), false) {
+                        go(self);
+                    }
+                } else {
+                    ui.painter().icon(area.center(), 19., glyph, muted_color().fade(0.45));
+                }
+            }
+            if icon(ui, "Home", home, Icon::Home, tr("Home"), matches!(self.route, Route::Home(_))) {
+                self.visit(Route::home());
+            }
+            let depth = colors.button_radius.unwrap_or_default();
+            let ground = colors.button_bg.or(colors.bg_top).unwrap_or_else(ink_color);
+            let ground = colors.button_hover_bg.map_or(ground, |hover| ground.lerp(hover, 0.5));
+            ui.painter().fill(search, cut(depth), ground);
+            ui.in_rect("search", search, |ui| {
+                let hint = toolbar::search_hint(ui, search.width());
+                self.search_box(ui, search.width(), hint);
+            });
+            self.friends_button(ui, friends);
+            self.me(ui, profile.shrink(6.));
+        });
     }
 
     fn transport_edge(&self, ctx: &mut Context, bar: Rect, nav: Rect, shown: f32) {
@@ -290,12 +347,11 @@ impl Desk {
         ctx.set(id.with("route"), route);
         let offset = pulse(ctx, id, self.extra.theme_switch("glitch"), pressed || changed);
         let r = self.look.radius.min(bar.height() * 0.5);
-        let start = vec2(bar.right() - r - 48., bar.top() + 1.);
+        let start = vec2(bar.right() - r - 48., bar.top() + 5.);
         let end = vec2(bar.right() - r, start.y);
         let accent = accent_color();
         let layer = ctx.layer(id, Order::Bar);
-        let mut p = ctx.painter(layer, bar);
-        rim(&mut p, bar, self.look.radius, accent.fade(0.42 * neon * shown));
+        let mut p = ctx.painter(layer, bar.shrink(1.));
         p.line(start, end, 7., accent.fade(0.25 * glow * neon * shown));
         p.line(start, end, 1., accent.fade(neon * shown));
         if offset > 0.01 {
@@ -304,6 +360,23 @@ impl Desk {
             let other = vec2(shift.x * -0.5, 2.);
             p.line(start + other, end + other, 1., accent.fade(offset * neon * shown));
         }
+    }
+}
+
+#[test]
+fn navigation_keeps_search_and_profile_clear_of_the_chamfer() {
+    let gap = css::SIZES[3].3;
+    let depth = css::SIZES[0].3;
+    for width in [MIN_SIZE.0, 1340.] {
+        let nav = rect(gap, 140., width - 2. * gap, NAV_TARGET + 2. * NAV_PAD);
+        let cells = navigation_cells(nav, depth, 36.);
+        let [back, forward, home, search, _, profile] = cells;
+        assert!(cells.iter().all(|c| nav.contains(c.min) && nav.contains(c.max) && c.center().y == nav.center().y));
+        assert!(cells.windows(2).all(|p| p[0].right() <= p[1].left()));
+        assert_eq!(back.right(), forward.left());
+        assert_eq!(home.left() - forward.right(), NAV_GAP);
+        assert!(search.width() >= 200.);
+        assert!(profile.right() + depth.min(nav.height() * 0.5) < nav.right());
     }
 }
 

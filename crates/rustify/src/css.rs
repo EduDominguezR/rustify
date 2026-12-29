@@ -496,7 +496,11 @@ pub fn set_light(on: bool) {
 pub fn apply_to_context(ctx: &mut Context, default_accent: Color) {
     let t = active();
     ctx.theme.accent = t.accent.unwrap_or(default_accent);
-    ctx.theme.control_corner = t.button_radius.map_or(Corner::Capsule, Corner::Radius);
+    ctx.theme.control_corner = if edgerunners() {
+        crate::edgerunners::cut(t.button_radius.unwrap_or_default())
+    } else {
+        t.button_radius.map_or(Corner::Capsule, Corner::Radius)
+    };
     if let Some(tint) = t.glass_tint.or(t.glass_opacity) {
         ctx.theme.glass_tint = tint.clamp(0.0, 1.0);
     }

@@ -158,6 +158,11 @@ pub fn top_inset(_own: f32) -> f32 {
     TITLE_BAR * 100. / ZOOM.load(std::sync::atomic::Ordering::Relaxed) as f32
 }
 
+/// Bottom of the title strip for layouts with a separate transport.
+pub fn title_bottom(ctx: &Context) -> f32 {
+    ctx.screen.top() + top_inset(STRIP)
+}
+
 // Native non-client hit tests run before press/move events can be batched
 // by the frame limiter. No Rust pointers are retained by the window.
 #[cfg(windows)]

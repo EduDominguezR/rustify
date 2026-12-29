@@ -740,12 +740,20 @@ pub fn surface(ui: &mut Ui, a: Rect, r: f32, t: f32) {
 /// A card on a panel. It is a piece of glass of its own that bends the panel under it, `on` with the
 /// accent color in it, or a plain surface where the theme wants one.
 pub fn card(ui: &mut Ui, key: impl Hash, a: Rect, r: f32, on: f32) {
+    if css::edgerunners() {
+        let mut theme = css::active();
+        let shade = |c: Color| c.lerp(accent_color(), 0.10 * on);
+        theme.surface_bg = theme.surface_bg.map(shade);
+        theme.surface_bg_bottom = theme.surface_bg_bottom.map(shade);
+        let border = theme.surface_border.unwrap_or(Color::TRANSPARENT);
+        theme.surface_border = Some(border.lerp(css::edgerunners_selection(), 0.36 * on));
+        return edgerunners::face(&mut ui.painter(), a, r, theme);
+    }
     if css::spotify() || css::active().surface_bg.is_some() {
         surface(ui, a, r, 0.18 * on);
         let mut p = ui.painter();
         p.fill(a, r, accent_color().fade(0.10 * on));
-        let edge = if css::edgerunners() { css::edgerunners_selection() } else { accent_color() };
-        return p.stroke(a, r, 1., edge.fade(0.36 * on));
+        return p.stroke(a, r, 1., accent_color().fade(0.36 * on));
     }
     let m = Material {
         shadow: 0.10,
@@ -884,6 +892,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
     }
     let c = if i == Icon::Heart { pink() } else { acc };
     let mode = matches!(i, Icon::Shuffle | Icon::SmartShuffle | Icon::Repeat | Icon::RepeatOne | Icon::Crossfade);
+    let corner = if css::edgerunners() { button_corner(b.height()) } else { Corner::Capsule };
     let mut p = ui.painter();
     if css::spotify() {
         if mode {
@@ -893,16 +902,16 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
     } else if mode {
         p.gradient(
             b,
-            Corner::Capsule,
+            corner,
             txt.fade(h * 0.13 + t * 0.13),
             acc.fade(h * 0.08 + t * 0.075),
             vec2(0.16, 1.),
         );
-        p.stroke(b, Corner::Capsule, 1., acc.fade(t * 0.26));
+        p.stroke(b, corner, 1., acc.fade(t * 0.26));
     } else if let Some(hbg) = theme.icon_hover_bg {
-        p.fill(b, Corner::Capsule, hbg.fade((h * 0.6 + t * 0.55).min(1.0)));
+        p.fill(b, corner, hbg.fade((h * 0.6 + t * 0.55).min(1.0)));
     } else {
-        p.fill(b, Corner::Capsule, Color::white(h * 0.115 + t * 0.065));
+        p.fill(b, corner, Color::white(h * 0.115 + t * 0.065));
     }
     let side = a.width().min(a.height());
     let size = match i {
@@ -923,7 +932,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
         _ if mode => side.min(40.) * 0.63,
         _ => side * 0.56,
     };
-    touch_light(&mut p, &gel, Corner::Capsule, 0.16);
+    touch_light(&mut p, &gel, corner, 0.16);
     p.icon(b.center(), size * gel.scale, i, muted.lerp(txt, h).lerp(c, t));
     if r.hovered && !label.is_empty() {
         tooltip(ui.ctx, r.id, r.rect, label)
@@ -1004,7 +1013,12 @@ pub enum Tone {
 }
 /// How round a button of this height is.
 pub fn button_corner(h: f32) -> Corner {
-    css::active().button_radius.map_or(Corner::Capsule, |r| Corner::Radius(r.min(h * 0.5)))
+    let radius = css::active().button_radius;
+    if css::edgerunners() {
+        edgerunners::cut(radius.unwrap_or_default().min(h * 0.5))
+    } else {
+        radius.map_or(Corner::Capsule, |r| Corner::Radius(r.min(h * 0.5)))
+    }
 }
 /// The surface of a button: glass over the page, a fill where it lies on glass already. It swells
 /// under the finger, stretches after it and lights up where it is touched. `on` is how much of its

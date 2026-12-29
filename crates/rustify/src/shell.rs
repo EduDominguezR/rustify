@@ -791,6 +791,9 @@ impl Desk {
                 body
             };
             ui.clip = clip;
+            if css::edgerunners() {
+                ui.mask = ui.painter().add_mask(clip, edgerunners::cut(self.look.radius), false, Default::default());
+            }
             if slide.map_or(holds && old_a <= 0.001 && !waits, |s| s.2 >= 1.) {
                 self.v.prev_page = None;
                 self.v.prev_route = None;
@@ -909,7 +912,7 @@ impl Desk {
         let hint = short.as_ref().map_or(hint, |t| t.as_str());
         let submit = !self.pick_suggestion(ui.ctx) && submit;
         let field = TextEdit::new(&mut self.v.query).search().hint(hint).width(w);
-        let r = ui.add(if css::apple() { field.bare() } else { field });
+        let r = ui.add(if css::apple() { field.bare() } else if css::edgerunners() { field.plain() } else { field });
         ui.ctx.access_label(r.id, tr("Search"));
         (self.v.search_rect, self.v.search_id) = (r.rect, Some(r.id));
         let sent = std::mem::take(&mut self.v.focus_search);
