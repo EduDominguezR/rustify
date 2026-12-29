@@ -214,6 +214,10 @@ impl Walk {
     }
     /// The edge of the page, where no slider takes the wheel.
     fn margin(&self) -> Vec2 {
+        if css::edgerunners() {
+            let shelf = self.app.0.v.library_edge.right().max(shell::RAIL + self.app.0.look.gap);
+            return vec2(shelf + self.app.0.look.gap + edgerunners::PAGE_PAD, self.page().bottom() + 48.);
+        }
         vec2(if css::spotify() { self.app.0.v.library_edge.right() + 14. } else if css::apple() { apple::SIDE + apple::PAD + 10. } else { self.page().left() + 2. }, 200.)
     }
     /// Scrolls the page until the control is `y` below the top of the window.
@@ -7877,7 +7881,13 @@ async fn pictures_of_the_themes() {
         save_theme_picture(&w, id, count + 1);
         // The settings of the theme: corners, sizes and what belongs to the version.
         w.adjust().await;
-        let (anchor, at) = if css::apple() { ("Corners of buttons", 260.) } else { ("Corners of the panels", 230.) };
+        let (anchor, at) = if css::apple() {
+            ("Corners of buttons", 260.)
+        } else if css::edgerunners() {
+            ("Corners of covers", 280.)
+        } else {
+            ("Corners of the panels", 230.)
+        };
         w.scroll_to(anchor, at).await;
         w.at(Vec2::ZERO);
         w.wait().await;
