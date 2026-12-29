@@ -7923,7 +7923,11 @@ async fn edgerunners_transport_and_panels() {
         w.click("Glitch on interaction");
         w.wait().await;
         assert_eq!(w.desk_ref().extra.theme_switch("glitch"), !before);
-        w.scroll_to("Yellow", 260.).await;
+        if size == SMALL {
+            w.at(vec2(size.0 as f32 * 0.5, 300.));
+            w.events(&[E::Scroll(vec2(0., -240.))]);
+            w.wait().await;
+        }
         w.click("Yellow");
         w.wait().await;
         assert_eq!(w.desk_ref().extra.theme_choice("lyrics-highlight"), "Yellow");
