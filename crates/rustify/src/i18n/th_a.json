@@ -1,4 +1,10 @@
 {
+ "Glitch on interaction": "เอฟเฟกต์ภาพสะดุดเมื่อใช้งาน",
+ "Neon intensity": "ความเข้มของแสงนีออน",
+ "Medium": "ปานกลาง",
+ "Panel glow": "แสงเรืองของแผง",
+ "Adjusts the glow along the transport edge.": "ปรับแสงเรืองตามขอบแถบควบคุมการเล่น",
+ "Dark panels and neon controls.": "แผงสีเข้มและปุ่มควบคุมสีนีออน",
  "Added by": "เพิ่มโดย",
  "## What’s new": "## มีอะไรใหม่",
  ", selected": ", เลือกอยู่",

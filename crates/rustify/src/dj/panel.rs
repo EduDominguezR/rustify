@@ -197,8 +197,15 @@ impl Desk {
         } else {
             Rect::from_center_size(vec2(screen.center().x, bar.top() + 24.), Vec2::splat(32.))
         };
-        // From the player it opens above all of it, so that no other button is covered.
-        let gap = if bar.contains(home.center()) { home.top() - bar.top() + 8. } else { 10. };
+        // Keep the transport usable on either side of the panel.
+        let from_bar = bar.contains(home.center());
+        let gap = if from_bar && css::edgerunners() {
+            bar.bottom() - home.bottom() + 8.
+        } else if from_bar {
+            home.top() - bar.top() + 8.
+        } else {
+            10.
+        };
         let w = if flat { 392f32 } else { 412. }.min((screen.width() - 2. * margin).max(1.));
         let empty = self.dj.thread.is_empty();
         let refill = self.dj.job.as_ref().is_some_and(|job| job.append);
@@ -277,7 +284,7 @@ impl Desk {
             ui.opacity = smoothstep(0.3, 0.86, t)
         }
         let sky = sub(target, 0., 0., w, 190f32.min(h));
-        let (from, k) = if flat { (Color::hex(0x14508f), 0.62) } else { (Color::hex(0x1c74ff), 0.24) };
+        let (from, k) = if css::edgerunners() { (accent_color(), 0.10) } else if flat { (Color::hex(0x14508f), 0.62) } else { (Color::hex(0x1c74ff), 0.24) };
         ui.painter().gradient(sky, 0., from.fade(k), from.fade(0.), vec2(0., 1.));
         ui.enabled = self.dj.open;
 
@@ -341,7 +348,7 @@ impl Desk {
         if r.clicked() {
             self.extra.skip_dj_speech = !self.extra.skip_dj_speech
         }
-        let tint = if css::spotify() { accent_color() } else { Color::GREEN };
+        let tint = if css::spotify() || css::edgerunners() { accent_color() } else { Color::GREEN };
         let toggle = ui.in_rect("auto", switch, |ui| ui.add(Toggle::new(&mut self.extra.skip_dj_speech).tint(tint).scale(scale)));
         ui.ctx.access_label(toggle.id, label);
         if r.clicked() || toggle.changed() {

@@ -47,6 +47,7 @@ pub fn settings_of(skin: Skin) -> &'static [Setting] {
         Skin::Glass => glass::SETTINGS,
         Skin::Spotify => spotify::SETTINGS,
         Skin::Apple => apple::SETTINGS,
+        Skin::Edgerunners => edgerunners::EDGERUNNERS_SETTINGS,
     }
 }
 
@@ -204,7 +205,7 @@ impl Desk {
                 let b = setting_row(ui, label, size);
                 let chosen = self.extra.theme_choice(s.key);
                 let mut at = words.iter().position(|w| *w == chosen).unwrap_or(0);
-                if ui.in_rect(s.key, b, |ui| ui.add(Segmented::new(&mut at, &labels).width(b.width()))).changed() {
+                if ui.in_rect(s.key, b, |ui| ui.add(edgerunners::segments(Segmented::new(&mut at, &labels).width(b.width())))).changed() {
                     new = words.get(at).map(|w| Some(Value::from(*w)))
                 }
             }
@@ -259,7 +260,7 @@ impl Desk {
         let labels = ArtworkQuality::ALL.map(|q| tr(q.label()));
         if let Some(b) = self.setting_of(ui, tr("Artwork quality"), &labels) {
             let mut quality = self.extra.artwork as usize;
-            if ui.in_rect("artwork-quality", b, |ui| ui.add(Segmented::new(&mut quality, &labels).width(b.width()))).changed() {
+            if ui.in_rect("artwork-quality", b, |ui| ui.add(edgerunners::segments(Segmented::new(&mut quality, &labels).width(b.width())))).changed() {
                 self.set_artwork(ui.ctx, ArtworkQuality::ALL[quality])
             }
         }
@@ -277,7 +278,7 @@ impl Desk {
         let labels = [tr("60 fps"), tr("90 fps"), tr("Adaptive")];
         if let Some(b) = self.setting_of(ui, tr("Frame rate limit"), &labels) {
             let mut limit = LIMITS.iter().position(|l| *l == self.extra.fps_limit).unwrap_or(2);
-            if ui.in_rect("fps-limit", b, |ui| ui.add(Segmented::new(&mut limit, &labels).width(b.width()))).changed() {
+            if ui.in_rect("fps-limit", b, |ui| ui.add(edgerunners::segments(Segmented::new(&mut limit, &labels).width(b.width())))).changed() {
                 self.extra.fps_limit = LIMITS[limit];
                 self.save()
             }

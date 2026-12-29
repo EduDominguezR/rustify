@@ -46,7 +46,9 @@ impl Desk {
         let anchor = self.v.mix_button;
         const WIDTH: f32 = transpose::SongMenu::WIDTH;
         const HEIGHT: f32 = 344.;
-        let at = vec2(anchor.center().x - WIDTH * 0.5, anchor.top() - HEIGHT - 8.);
+        let bar = self.v.floating[0];
+        let y = if css::edgerunners() && bar.contains(anchor.center()) { bar.bottom() + 8. } else { anchor.top() - HEIGHT - 8. };
+        let at = vec2(anchor.center().x - WIDTH * 0.5, y);
         let from = PopupFrom::Fill { rect: anchor, corner: Corner::Capsule };
         let before = (self.extra.global_mix.on, self.extra.global_mix.preset);
         let (mut on, mut preset) = before;

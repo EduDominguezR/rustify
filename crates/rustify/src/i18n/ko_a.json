@@ -1,4 +1,10 @@
 {
+ "Glitch on interaction": "조작 시 글리치 효과",
+ "Neon intensity": "네온 강도",
+ "Medium": "보통",
+ "Panel glow": "패널 빛 번짐",
+ "Adjusts the glow along the transport edge.": "재생 표시줄 가장자리의 빛 번짐을 조절합니다.",
+ "Dark panels and neon controls.": "어두운 패널과 네온색 조작 버튼.",
  "Added by": "추가한 사람",
  "## What’s new": "## 새로운 기능",
  ", selected": ", 선택됨",

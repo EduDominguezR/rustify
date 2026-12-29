@@ -1016,7 +1016,7 @@ impl Desk {
                     (close, tempo) = (true, true)
                 }
             }
-            if width < SMALL_BAR {
+            if width < SMALL_BAR || css::edgerunners() {
                 for (i, label, pane) in [(Icon::Lyrics, "Lyrics", Pane::Lyrics), (Icon::MusicQueue, "Queue", Pane::Queue)] {
                     if ui.add(MenuItem::new(tr(label)).icon(i).checked(self.v.pane == pane)).clicked() {
                         self.flip(pane);
@@ -1100,7 +1100,7 @@ impl Desk {
             let natural: f32 = tab_labels.iter().map(|l| ui.ctx.measure(l, 12.8, Weight::Semibold).x + 36.).sum();
             let scale = (w / natural.max(1.)).min(1.);
             ui.in_rect("tabs", sub(a, 0., 1., w, 34.), |ui| {
-                ui.add(Segmented::new(&mut n, &tab_labels).width(w).scale(scale))
+                ui.add(edgerunners::segments(Segmented::new(&mut n, &tab_labels).width(w).scale(scale)))
             });
             if n != at && self.v.pane != Pane::None {
                 self.v.pane = tabs[n]

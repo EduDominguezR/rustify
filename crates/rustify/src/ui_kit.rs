@@ -21,7 +21,7 @@ pub fn always_white(ctx: &Context) -> Color {
 }
 /// Of what is liked, and of what cannot be undone.
 pub fn pink() -> Color {
-    if css::apple() { accent_color() } else { PINK }
+    if css::apple() || css::edgerunners() { accent_color() } else { PINK }
 }
 pub const SPOTIFY_GREEN: Color = Color::hex(0x1ed760);
 /// Buttons that delete or end something.
@@ -79,6 +79,7 @@ impl Look {
             Skin::Glass => Self::default(),
             Skin::Spotify => Self { radius: 8., gap: 8., side: 320., row: 50., space: 20., ..Self::default() },
             Skin::Apple => Self { radius: 18., gap: 10., side: 276., row: 52., card: 184., space: 21., blur: 32., ..Self::default() },
+            Skin::Edgerunners => Self { radius: 10., gap: 10., side: 272., row: 48., card: 162., space: 16., ..Self::default() },
         }
     }
     /// With the sizes that the listener changed.
@@ -99,7 +100,11 @@ impl Look {
         ctx.theme.thick.blur = self.blur;
         ctx.theme.regular.blur = self.blur * 0.75;
         ctx.theme.glass_tint = self.tint;
-        ctx.theme.flat = (css::spotify() && !css::see_through()).then_some(Color::hex(0x282828));
+        ctx.theme.flat = if css::edgerunners() {
+            css::active().surface_bg.map(|c| Color { a: 1., ..c })
+        } else {
+            (css::spotify() && !css::see_through()).then_some(Color::hex(0x282828))
+        };
     }
 }
 /// Adds the typefaces that come with the app. [`fonts`] takes them by name.
@@ -739,7 +744,8 @@ pub fn card(ui: &mut Ui, key: impl Hash, a: Rect, r: f32, on: f32) {
         surface(ui, a, r, 0.18 * on);
         let mut p = ui.painter();
         p.fill(a, r, accent_color().fade(0.10 * on));
-        return p.stroke(a, r, 1., accent_color().fade(0.36 * on));
+        let edge = if css::edgerunners() { css::edgerunners_selection() } else { accent_color() };
+        return p.stroke(a, r, 1., edge.fade(0.36 * on));
     }
     let m = Material {
         shadow: 0.10,
@@ -858,7 +864,8 @@ pub fn download_button(ui: &mut Ui, key: impl Hash, a: Rect, state: DownloadButt
         }
         DownloadButton::Done => {
             let radius = side * 0.30 * scale;
-            download_glyph(&mut p, mid, radius, SPOTIFY_GREEN.lerp(Color::WHITE, 0.12 * h), ink);
+            let success = if css::edgerunners() { css::EDGERUNNERS_SUCCESS } else { SPOTIFY_GREEN };
+            download_glyph(&mut p, mid, radius, success.lerp(Color::WHITE, 0.12 * h), ink);
         }
     }
     r.clicked()
@@ -953,7 +960,7 @@ pub fn play_in(ui: &mut Ui, key: impl Hash, a: Rect, on: bool, loading: bool, pl
         .fade(op);
     let (top, bottom, fg) = if plain && css::spotify() { (text_color(), text_color(), ink_color()) } else { (top, bottom, fg) };
     let clear = css::see_through();
-    let corner = if clear { Corner::Radius(b.height() * 0.24) } else { Corner::Capsule };
+    let corner = if css::edgerunners() { button_corner(b.height()) } else if clear { Corner::Radius(b.height() * 0.24) } else { Corner::Capsule };
     // Over a picture the player has only the sign.
     let bare = clear && plain;
     let fg = if bare { text_color() } else { fg };
@@ -1007,6 +1014,7 @@ pub fn bezel(ui: &mut Ui, r: &Response, tone: Tone, on: f32) -> (PressEffect, Co
     let (theme, on) = (css::active(), on.clamp(0., 1.));
     let op = theme.button_opacity.unwrap_or(1.);
     let (top, bottom, words) = match tone {
+        Tone::Danger if css::edgerunners() => (css::EDGERUNNERS_ALERT, css::EDGERUNNERS_ALERT, ink_color()),
         Tone::Danger => (DANGER, DANGER, WHITE),
         Tone::Main => {
             let top = theme.button_active_bg.unwrap_or(Color::BLUE);

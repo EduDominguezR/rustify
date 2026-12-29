@@ -186,7 +186,9 @@ impl Desk {
         // The key is below the tempo, and both menus are at the same height.
         let above = if id == Self::key_menu_id() || menu(&mut self.v).more { 26. } else { 9. };
         let left = *menu(&mut self.v).left.get_or_insert(a.left() - 24.);
-        Some((song, from, vec2(left, a.top() - above - tall)))
+        let bar = self.v.floating[0];
+        let y = if css::edgerunners() && bar.contains(a.center()) { bar.bottom() + 8. } else { a.top() - above - tall };
+        Some((song, from, vec2(left, y)))
     }
     /// The key of what plays, next to what opened it: the key on the bar or the menu of the player.
     pub fn key_menu(&mut self, ctx: &mut Context) {

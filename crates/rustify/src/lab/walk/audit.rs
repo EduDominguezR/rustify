@@ -245,9 +245,10 @@ fn crop(w: &Walk, name: &str, at: Rect) {
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU, and half an hour"]
 async fn audit_of_all_languages() {
     let mut a = Audit::new();
-    for (skin, name) in [(Skin::Glass, "glass"), (Skin::Spotify, "spotify"), (Skin::Apple, "apple")] {
+    let themes = [(Skin::Glass, "glass"), (Skin::Spotify, "spotify"), (Skin::Apple, "apple"), (Skin::Edgerunners, "edgerunners")];
+    for (skin, name) in themes {
         for (size, tag) in [(SMALL, "small"), (NORMAL, "normal")] {
-            if !a.wants(name) && a.only.as_ref().is_some_and(|o| o.iter().any(|s| ["glass", "spotify", "apple"].contains(&s.as_str()))) || a.only.as_ref().is_some_and(|o| o.iter().any(|s| ["small", "normal"].contains(&s.as_str())) && !a.wants(tag)) {
+            if !a.wants(name) && a.only.as_ref().is_some_and(|o| o.iter().any(|s| themes.iter().any(|(_, theme)| theme == s))) || a.only.as_ref().is_some_and(|o| o.iter().any(|s| ["small", "normal"].contains(&s.as_str())) && !a.wants(tag)) {
                 continue;
             }
             a.tag = format!("{name}-{tag}");

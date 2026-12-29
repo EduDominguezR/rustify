@@ -2436,7 +2436,7 @@ pub fn search_cross(ui: &mut Ui, a: Rect, t: f32, on: bool) -> bool {
     r.clicked()
 }
 fn place_color(i: Icon, hover: f32, on: f32) -> Color {
-    if i == Icon::Heart { PINK } else { muted_color().lerp(WHITE, hover).lerp(accent_color(), on) }
+    if i == Icon::Heart && !css::edgerunners() { PINK } else { muted_color().lerp(WHITE, hover).lerp(accent_color(), on) }
 }
 /// Width of the control in most settings lines. Three choices next to each other need the lower
 /// limit. The label wraps then.

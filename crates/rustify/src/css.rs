@@ -18,6 +18,8 @@ use std::{
 /// Panels of the Spotify version, and the cards on them.
 pub const PANEL: Color = Color::hex(0x121212);
 pub const CARD: Color = Color::hex(0x1f1f1f);
+pub const EDGERUNNERS_ALERT: Color = Color::hex(0xf90251);
+pub const EDGERUNNERS_SUCCESS: Color = Color::hex(0x36e800);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CustomTheme {
@@ -225,6 +227,36 @@ impl CustomTheme {
             Skin::Glass => Self::default(),
             Skin::Spotify => Self::spotify(),
             Skin::Apple => Self::apple(),
+            Skin::Edgerunners => Self::edgerunners(),
+        }
+    }
+    fn edgerunners() -> Self {
+        let hex = |value| Some(Color::hex(value));
+        let (base, panel, border) = (hex(0x0d0a1a), hex(0x1a1528), hex(0x2e2740));
+        let yellow = hex(0xfeea00);
+        Self {
+            bg_top: base,
+            bg_bottom: base,
+            bg_glow: Some(Color::hex(0x00fff8).fade(0.18)),
+            accent: hex(0x00fff8),
+            text: hex(0xf0eaf8),
+            muted: hex(0xb8aacf),
+            // The dim tone needs a lift to reach 4.5:1 on raised surfaces.
+            faint: hex(0x9b8fb3),
+            ink: base,
+            button_bg: panel,
+            button_hover_bg: border,
+            button_border: border,
+            button_active_bg: yellow,
+            button_active_color: base,
+            play_bg: yellow,
+            play_color: base,
+            icon_hover_bg: Some(Color::hex(0x7d7194).fade(0.30)),
+            surface_bg: panel,
+            surface_border: border,
+            button_radius: Some(6.),
+            cover_radius: Some(4.),
+            ..Default::default()
         }
     }
     /// On the way to another theme. What neither of them names stays as the usual glass has it.
@@ -333,7 +365,7 @@ pub const USUAL_BG: [Color; 2] = [Color::hex(0x4a3a82), Color::hex(0x161430)];
 fn over_theme(own: CustomTheme, palette: CustomTheme) -> CustomTheme {
     let theme = THEME.get();
     let all = own.over(theme).over(palette);
-    if spotify() || apple() || own.has_custom_bg() || BACKDROP.get() && theme.has_custom_bg() {
+    if spotify() || apple() || edgerunners() || own.has_custom_bg() || BACKDROP.get() && theme.has_custom_bg() {
         return all;
     }
     if BACKDROP.get() {
@@ -425,6 +457,15 @@ pub fn set_picture_missing(on: bool) {
 /// Whether the Apple Music version of the interface is drawn.
 pub fn apple() -> bool {
     SKIN.get() == Skin::Apple
+}
+
+pub fn edgerunners() -> bool {
+    SKIN.get() == Skin::Edgerunners
+}
+
+pub fn edgerunners_selection() -> Color {
+    let accent = active().accent;
+    if accent == CustomTheme::edgerunners().accent { Color::hex(0xc07cff) } else { accent.unwrap_or(ACCENT) }
 }
 
 pub fn set_skin(skin: Skin) {

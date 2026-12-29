@@ -1,4 +1,10 @@
 {
+ "Glitch on interaction": "操作時のグリッチ効果",
+ "Neon intensity": "ネオンの強さ",
+ "Medium": "中",
+ "Panel glow": "パネルの発光",
+ "Adjusts the glow along the transport edge.": "再生バーの縁の発光を調整します。",
+ "Dark panels and neon controls.": "暗いパネルとネオン色の操作ボタン。",
  "Added by": "追加者",
  "## What’s new": "## 新機能",
  ", selected": ", 選択中",

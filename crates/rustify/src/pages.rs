@@ -1381,7 +1381,7 @@ impl Desk {
             return;
         }
         // In Liquid Glass they are glass as the order above them, and stand apart from it.
-        let glass = !css::apple() && !css::spotify();
+        let glass = !css::apple() && !css::spotify() && !css::edgerunners();
         let (above, below) = if glass { (12., 8.) } else { (0., 14.) };
         let line = row(ui, (above + HIGH + below) * here);
         let a = sub(line, 0., above * here, line.width(), HIGH);
@@ -2606,7 +2606,7 @@ impl Desk {
         }
         let on = self.saved(&t.uri);
         let (r, h) = hit(ui, key, a, if on { tr("Remove from Liked Songs") } else { tr("Add to Liked Songs") });
-        let c = if on { PINK.fade(0.86 + 0.14 * h) } else { muted_color().lerp(WHITE, h).fade(shown.max(h)) };
+        let c = if on { pink().fade(0.86 + 0.14 * h) } else { muted_color().lerp(WHITE, h).fade(shown.max(h)) };
         let d = press(ui, &r);
         ui.painter().icon(a.center(), 17. + h * 1.5 - d * 3., Icon::Heart, c);
         if r.clicked() {

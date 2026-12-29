@@ -33,10 +33,11 @@ const GAP: f32 = 18.;
 const SHAPE: f32 = 0.625;
 
 /// The themes. Their files only say who made them, and in numbers what [`Look::usual`] is.
-const OFFICIAL: [(&str, Skin, &str); 3] = [
+const OFFICIAL: [(&str, Skin, &str); 4] = [
     ("spotify", Skin::Spotify, include_str!("../../../themes/spotify.css")),
     ("liquid-glass", Skin::Glass, include_str!("../../../themes/liquid-glass.css")),
     ("apple-music", Skin::Apple, include_str!("../../../themes/apple-music.css")),
+    ("edgerunners", Skin::Edgerunners, include_str!("../../../themes/edgerunners.css")),
 ];
 /// Pictures of Apple Music for as long as the gallery has none of it. The test `pictures_of_the_themes` takes them.
 const MUSIC: [&[u8]; 7] = [
@@ -903,7 +904,7 @@ impl Desk {
         let mut tab = self.themes.adjusting as usize;
         page_title(ui, tabs[tab]);
         ui.space(6.);
-        if ui.add(Segmented::new(&mut tab, &tabs).width(ui.available_width().min(280.))).changed() {
+        if ui.add(edgerunners::segments(Segmented::new(&mut tab, &tabs).width(ui.available_width().min(280.)))).changed() {
             self.themes.adjusting = tab == 1
         }
         ui.space(14.);
@@ -1273,7 +1274,7 @@ impl Desk {
             ui.space(12.)
         }
         // A background of the theme is only seen when it is wanted.
-        if state.on && self.themes.colors(&theme).has_custom_bg() && !css::spotify() && !css::apple() {
+        if state.on && self.themes.colors(&theme).has_custom_bg() && !css::spotify() && !css::apple() && !css::edgerunners() {
             let query = std::mem::take(&mut self.v.settings_query);
             let w = ui.available_width().min(TEXT);
             ui.vertical(w, |ui| self.theme_setting(ui, "background"));
@@ -1551,6 +1552,20 @@ mod tests {
         assert!(all.iter().all(|t| !t.author.is_empty() && !t.about.is_empty()));
         let music = all.iter().find(|t| t.base == Some(Skin::Apple)).unwrap();
         assert!(!music.is_official() && music.facts.pictures.len() == MUSIC.len() && music.facts.avatar == GLONGQ, "it is there before the gallery has it");
+    }
+    #[test]
+    fn edgerunners_text_is_legible_on_its_default_surfaces() {
+        let t = css::resolve_in(CustomTheme::default(), Skin::Edgerunners);
+        for bg in [t.bg_top, t.surface_bg, t.surface_border].into_iter().flatten() {
+            for fg in [t.text, t.muted, t.faint, t.accent].into_iter().flatten() {
+                assert!(contrast(fg, bg) >= 4.5, "{fg:?} against {bg:?}");
+            }
+        }
+        for bg in [t.play_bg.unwrap(), t.button_active_bg.unwrap(), css::EDGERUNNERS_ALERT] {
+            assert!(contrast(t.ink.unwrap(), bg) >= 4.5);
+        }
+        let custom = CustomTheme { accent: Some(Color::WHITE), ..Default::default() };
+        assert_eq!(css::resolve_in(custom, Skin::Edgerunners).accent, custom.accent);
     }
     #[test]
     fn a_style_sheet_is_no_theme_any_more() {

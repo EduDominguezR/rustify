@@ -1,0 +1,17 @@
+/**
+ * @name Edgerunners
+ * @author EduDominguezR
+ * @description A dark Night City layout with cut-corner panels, a dedicated transport above the page and neon accents.
+ * @version 1.0.0
+ * @base edgerunners-base
+ */
+:root {
+  --radius: 10px;
+  --button-radius: 6px;
+  --cover-radius: 4px;
+  --gap: 10px;
+  --library-width: 272px;
+  --row-height: 48px;
+  --cover-size: 162px;
+  --cover-space: 16px;
+}

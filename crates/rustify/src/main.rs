@@ -15,6 +15,7 @@ mod debug_info;
 mod device_names;
 mod devices;
 mod dj;
+mod edgerunners;
 mod equalizer;
 mod feed;
 mod friends;

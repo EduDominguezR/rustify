@@ -21,7 +21,11 @@ const NARROWEST: f32 = 296.;
 
 /// A line with a choice. In glass the artwork behind it shows through.
 fn field_color(hover: f32) -> Color {
-    if css::spotify() && !css::see_through() {
+    if css::edgerunners() {
+        let theme = css::active();
+        let rest = theme.button_bg.or(theme.surface_bg).unwrap_or(Color::BLACK);
+        rest.lerp(theme.button_hover_bg.unwrap_or(rest), hover)
+    } else if css::spotify() && !css::see_through() {
         Color::hex(CARD_BG).lerp(Color::hex(0x2a2a2a), hover)
     } else {
         Color::white(0.07 + 0.06 * hover)
@@ -45,7 +49,7 @@ fn wave_bezel(ui: &mut Ui, r: &Response, a: Rect, hover: f32) -> (Rect, f32, Col
 }
 /// Corners are rounder in glass.
 fn corner(r: f32) -> f32 {
-    if css::spotify() && !css::see_through() { r } else { r + 4. }
+    if css::edgerunners() { css::active().button_radius.unwrap_or(r) } else if css::spotify() && !css::see_through() { r } else { r + 4. }
 }
 
 /// Where the editor is.
@@ -57,6 +61,13 @@ pub(crate) struct Place {
 }
 
 fn green_button(ui: &mut Ui, key: impl Hash, a: Rect, label: &str, enabled: bool) -> bool {
+    if css::edgerunners() {
+        let prev = ui.enabled;
+        ui.enabled &= enabled;
+        let clicked = button(ui, key, a, label, None, 14., Tone::Main, true);
+        ui.enabled = prev;
+        return clicked && enabled;
+    }
     let (r, h) = hit(ui, key, a, label);
     let gel = PressEffect::update(ui.ctx, &r, enabled as u8 as f32);
     let bg = if !css::spotify() {

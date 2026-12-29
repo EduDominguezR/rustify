@@ -1,4 +1,10 @@
 {
+ "Glitch on interaction": "交互时显示故障特效",
+ "Neon intensity": "霓虹强度",
+ "Medium": "中",
+ "Panel glow": "面板辉光",
+ "Adjusts the glow along the transport edge.": "调整播放控制栏边缘的辉光。",
+ "Dark panels and neon controls.": "深色面板与霓虹色控件。",
  "Added by": "添加者",
  "## What’s new": "## 新功能",
  ", selected": ", 已选择",

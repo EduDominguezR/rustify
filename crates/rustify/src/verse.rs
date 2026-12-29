@@ -332,7 +332,9 @@ impl Desk {
                     }
                     let distance = ((r.center().y - b.center().y) / b.height()).abs();
                     let shade = |sung: bool, h: f32| {
-                        if !synced {
+                        if css::edgerunners() {
+                            muted_color()
+                        } else if !synced {
                             WHITE
                         } else if css::apple() {
                             Color::white((0.36 - distance * 0.34).clamp(0.12, 0.36) + 0.2 * h)
@@ -392,6 +394,9 @@ impl Desk {
                         let shade = |sung: bool, h: f32| {
                             if let Some(paper) = paper {
                                 paper.fade(if sung { 0.4 } else if synced && active.is_some() { 0.9 } else { 1. }).lerp(WHITE, h * 0.5)
+                            } else if css::edgerunners() {
+                                let rest = if !synced { text_color() } else if sung { faint_color() } else { muted_color() };
+                                rest.lerp(text_color(), h * 0.5)
                             } else if !synced {
                                 WHITE
                             } else if css::apple() {
@@ -412,7 +417,8 @@ impl Desk {
                         let at = vec2(left(&main), vr.center().y - height * 0.5);
                         let scale = 1. + if self.extra.reduce { 0. } else { lit * if flat { 0.07 } else if big { 0.12 } else { 0.065 } };
                         let dim = shade(active.is_some_and(|x| n < x), h);
-                        let bright = dim.lerp(WHITE, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
+                        let white = if css::edgerunners() { text_color() } else { WHITE };
+                        let bright = dim.lerp(white, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
                         // The last letters settle while the next line begins.
                         if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                             let mut looks = looks(vwords, text, &main, now, l.is_rtl, mode == LyricMode::Word);
@@ -443,7 +449,8 @@ impl Desk {
                             }
                         }
                         if let Some(l) = &latin {
-                            ui.painter().text_scaled(vec2(left(l), at.y + base), l, dim.lerp(WHITE, lit).fade(0.72), scale, origin)
+                            let opacity = if css::edgerunners() { 1. } else { 0.72 };
+                            ui.painter().text_scaled(vec2(left(l), at.y + base), l, dim.lerp(white, lit).fade(opacity), scale, origin)
                         }
                     }
                 }

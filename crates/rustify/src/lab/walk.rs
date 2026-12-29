@@ -463,6 +463,7 @@ async fn albums_can_mix_in_every_theme() {
         (Skin::Spotify, NORMAL, "spotify"),
         (Skin::Glass, SMALL, "glass-small"),
         (Skin::Apple, NORMAL, "apple"),
+        (Skin::Edgerunners, NORMAL, "edgerunners"),
     ] {
         let mut w = Walk::new(size).await;
         w.app.0.set_skin(&mut w.host.ctx, skin);
@@ -5409,7 +5410,7 @@ async fn apple_sheet_resizes_and_cards_are_dragged() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn a_page_under_the_lyrics_does_not_come_back() {
-    for (skin, tag) in [(Skin::Spotify, "sp"), (Skin::Glass, "glass"), (Skin::Apple, "am")] {
+    for (skin, tag) in [(Skin::Spotify, "sp"), (Skin::Glass, "glass"), (Skin::Apple, "am"), (Skin::Edgerunners, "edgerunners")] {
         let mut w = Walk::playing(NORMAL).await;
         w.app.0.set_skin(&mut w.host.ctx, skin);
         for back in [false, true] {
@@ -6285,7 +6286,7 @@ async fn equalizer_in_small_windows() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn settings_and_the_title_bar() {
-    for (skin, tag) in [(Skin::Glass, "glass"), (Skin::Spotify, "flat"), (Skin::Apple, "apple")] {
+    for (skin, tag) in [(Skin::Glass, "glass"), (Skin::Spotify, "flat"), (Skin::Apple, "apple"), (Skin::Edgerunners, "edgerunners")] {
         let mut w = Walk::playing((1496, 939)).await;
         w.app.0.set_skin(&mut w.host.ctx, skin);
         w.go(list("m_road")).await;
@@ -6428,7 +6429,7 @@ async fn devices_play_on_their_own() {
     use crate::connect::{ClusterView, ConnectState, DeviceKind, DeviceView};
     let label = |w: &Walk, s: &str| w.host.ctx.access_nodes().iter().any(|n| n.label == s);
     let (sync, again) = ("Sync with Connect", "Try again");
-    for (skin, size, tag) in [(Skin::Glass, NORMAL, "glass"), (Skin::Spotify, NORMAL, "spotify"), (Skin::Apple, NORMAL, "music"), (Skin::Glass, SMALL, "small")] {
+    for (skin, size, tag) in [(Skin::Glass, NORMAL, "glass"), (Skin::Spotify, NORMAL, "spotify"), (Skin::Apple, NORMAL, "music"), (Skin::Glass, SMALL, "small"), (Skin::Edgerunners, SMALL, "edgerunners")] {
         let mut w = Walk::new(size).await;
         w.app.0.set_skin(&mut w.host.ctx, skin);
         w.play("water", 1, 74_000, false).await;
@@ -7889,16 +7890,48 @@ async fn pictures_of_the_themes() {
     css::set_backdrop(false, false);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn edgerunners_transport_and_panels() {
+    for (size, tag) in [(NORMAL, "normal"), (SMALL, "small")] {
+        let mut w = Walk::playing(size).await;
+        w.app.0.set_skin(&mut w.host.ctx, Skin::Edgerunners);
+        w.go(Route::home()).await;
+        assert!(w.desk_ref().v.floating[0].bottom() < w.page().top());
+        w.save(&format!("edgerunners-{tag}-home"));
+        w.go(list("m_rain")).await;
+        w.save(&format!("edgerunners-{tag}-playlist"));
+        for (label, pane, key) in [("Lyrics", Pane::Lyrics, "lyrics"), ("Queue", Pane::Queue, "queue")] {
+            if w.find(label).is_none() {
+                w.click("More controls");
+                w.wait().await;
+            }
+            let id = w.node(label).unwrap().id;
+            w.host.ctx.focus_with_keys(id);
+            w.tap(Key::Enter);
+            w.wait().await;
+            assert_eq!(w.desk_ref().v.pane, pane);
+            assert_eq!(w.desk_ref().v.floating[4].width() > 1., size == SMALL);
+            w.save(&format!("edgerunners-{tag}-{key}"));
+            w.tap(Key::Escape);
+            w.wait().await;
+            assert_eq!(w.desk_ref().v.pane, Pane::None);
+        }
+        w.adjust().await;
+        w.scroll_to("Glitch on interaction", 220.).await;
+        let before = w.desk_ref().extra.theme_switch("glitch");
+        w.click("Glitch on interaction");
+        w.wait().await;
+        assert_eq!(w.desk_ref().extra.theme_switch("glitch"), !before);
+        w.save(&format!("edgerunners-{tag}-appearance"));
+    }
+}
+
 /// The update offer and the release notes in every theme, dark and light.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn update_views_in_every_theme() {
-    for skin in [Skin::Glass, Skin::Spotify, Skin::Apple] {
-        let tag = match skin {
-            Skin::Glass => "glass",
-            Skin::Spotify => "spotify",
-            Skin::Apple => "apple",
-        };
+    for (skin, tag) in [(Skin::Glass, "glass"), (Skin::Spotify, "spotify"), (Skin::Apple, "apple"), (Skin::Edgerunners, "edgerunners")] {
         for (appearance, mode) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
             if skin != Skin::Apple && appearance == Appearance::Light {
                 continue;
@@ -8518,7 +8551,7 @@ async fn every_entry_of_a_menu_has_a_symbol_of_its_own() {
             let twin = all[..n].iter().find(|(i, _)| i == icon && *icon != Icon::Trash);
             assert!(twin.is_none(), "{name}: {label:?} looks like {:?}", twin.unwrap().1);
         }
-        for (tag, skin) in [("glass", Skin::Glass), ("sp", Skin::Spotify), ("am", Skin::Apple)] {
+        for (tag, skin) in [("glass", Skin::Glass), ("sp", Skin::Spotify), ("am", Skin::Apple), ("edgerunners", Skin::Edgerunners)] {
             w.app.0.set_skin(&mut w.host.ctx, skin);
             w.at(vec2(500., 120.));
             w.app.0.popup(&mut w.host.ctx, menu.clone());
@@ -9242,7 +9275,7 @@ async fn apple_drawn_in_a_second() {
 async fn what_the_lyrics_cost() {
     let soft = std::env::var_os("RUST_GLASS_SOFTWARE").is_some();
     let mut w = if soft { Walk::scaled((960, 540), 0.53).await } else { Walk::scaled((1920, 1080), 1.).await };
-    for (skin, name) in [(Skin::Spotify, "Spotify"), (Skin::Glass, "Liquid Glass"), (Skin::Apple, "Apple Music")] {
+    for (skin, name) in Skin::ALL {
         w.app.0.set_skin(&mut w.host.ctx, skin);
         w.play("water", 1, 74_000, false).await;
         for (place, wide) in [("panel", false), ("big player", true), ("whole screen", true)] {
@@ -9295,7 +9328,7 @@ async fn what_a_scroll_costs() {
     let soft = std::env::var_os("RUST_GLASS_SOFTWARE").is_some();
     let mut w = if soft { Walk::scaled((960, 520), 0.53).await } else { Walk::scaled((1920, 1040), 1.06).await };
     w.play("water", 1, 74_000, false).await;
-    for (skin, name) in [(Skin::Spotify, "Spotify"), (Skin::Glass, "Liquid Glass"), (Skin::Apple, "Apple Music")] {
+    for (skin, name) in Skin::ALL {
         w.app.0.set_skin(&mut w.host.ctx, skin);
         for (route, page) in [(list("m_road"), "playlist"), (Route::home(), "home"), (Route::item("spotify:artist:juno"), "artist")] {
             w.go(route).await;

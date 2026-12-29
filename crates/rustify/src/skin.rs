@@ -1,4 +1,4 @@
-//! The choice between the two versions of the interface, on the first start and in Settings.
+//! The choice of interface theme on the first start and in Settings.
 use super::*;
 use rust_glass::accessibility::Role;
 
@@ -55,6 +55,25 @@ fn preview_dark(ui: &mut Ui, a: Rect, skin: Skin) {
             p.fill(at(36., 50., 50., 6.4), Corner::Capsule, Color::hex(0x4a586d));
             p.fill(at(40., 51.8, 2.6, 2.6), Corner::Capsule, Color::WHITE);
         }
+        Skin::Edgerunners => {
+            let t = css::resolve_in(Default::default(), skin);
+            p.fill(a, 6., t.bg_top.unwrap_or(Color::BLACK));
+            for b in [at(3., 3., 94., 12.), at(3., 18., 94., 6.), at(3., 27., 19., 29.), at(25., 27., 48., 29.), at(76., 27., 21., 29.)] {
+                edgerunners::face(&mut p, b, 2. * k, t);
+            }
+            let (accent, yellow) = (t.accent.unwrap_or(ACCENT), t.play_bg.unwrap_or(WHITE));
+            p.fill(at(46., 5., 6., 6.), k, yellow);
+            p.fill(at(38., 12., 22., 1.), 0., accent);
+            p.fill(at(89., 4., 6., 0.9), 0., accent);
+            p.fill(at(33., 20., 34., 1.6), 0., line);
+            p.fill(at(29., 31., 11., 11.), k, t.muted.unwrap_or(MUTED));
+            p.fill(at(43., 34., 25., 2.), 0., t.text.unwrap_or(WHITE));
+            for n in 0..3 {
+                let n = n as f32;
+                p.fill(at(7., 32. + n * 7., 11., 1.4), 0., line);
+                p.fill(at(80., 32. + n * 7., 13., 1.4), 0., if n == 0. { accent } else { line });
+            }
+        }
         Skin::Glass => {
             let glass = Color::white(0.15);
             p.gradient(a, 6., Color::hex(0x6d55b8), Color::hex(0x1b1a3a), vec2(0.4, 1.));
@@ -97,6 +116,7 @@ pub fn cards(ui: &mut Ui, a: Rect, on: Option<Skin>) -> Option<Skin> {
             Skin::Spotify => tr("Looks like the desktop app. Lightest on the GPU."),
             Skin::Glass => tr("Blurred glass over the artwork."),
             Skin::Apple => tr("Looks like Music on a Mac."),
+            Skin::Edgerunners => tr("Dark panels and neon controls."),
         };
         let (r, h) = hit_line(ui, ("skin", n), b, name);
         if let Some(node) = ui.ctx.access_edit(r.id) {
@@ -172,7 +192,7 @@ impl Desk {
             // Only that version has these pages.
             self.switch(Route::home())
         }
-        // Only one of the two keeps blurred covers.
+        // Blurred covers are kept only by the themes that use them.
         self.art.clear(ctx);
         ctx.close_popups();
         // The page this was chosen on would vanish under them.

@@ -292,6 +292,8 @@ impl Desk {
             self.spotify_layout(ctx)
         } else if css::apple() {
             self.apple_layout(ctx)
+        } else if css::edgerunners() {
+            self.edgerunners_layout(ctx, g)
         } else {
             self.backdrop(ctx, g);
             if self.extra.theme_choice("background") == "From the theme" {
@@ -778,6 +780,8 @@ impl Desk {
                 // Below the sheet shelves go on.
                 let b = body.expand2(vec2(apple::PAD, 0.));
                 Rect { max: vec2(b.right().max(ui.ctx.screen.right()), b.bottom()), ..b }
+            } else if css::edgerunners() {
+                body.expand2(vec2(edgerunners::PAGE_PAD, 0.))
             } else if !css::spotify() {
                 body.expand(42.)
             } else if matches!(&self.route, Route::Search(q) if !q.is_empty()) {
@@ -1213,7 +1217,7 @@ impl Desk {
         let x = (field.left() - 12.).clamp(self.look.gap, (ctx.screen.right() - w - self.look.gap).max(self.look.gap));
         // It ends above the player and leaves some of the page in sight. The rest scrolls.
         let (all, bar) = (ctx.screen, self.v.floating[0]);
-        let below = if bar.width() > 1. { bar.top().min(all.bottom()) } else { all.bottom() };
+        let below = if bar.width() > 1. && !css::edgerunners() { bar.top().min(all.bottom()) } else { all.bottom() };
         let most = (all.height() * 0.6).max(100. + 3. * LINE).min(below - top - self.look.gap);
         let panel = rect(x, top, w, tall.min(most));
         let open = self.v.search_history_open;
