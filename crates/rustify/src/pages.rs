@@ -2200,7 +2200,11 @@ impl Desk {
         let art = if flat { sub(b, 0., 0., b.height(), b.height()) } else { sub(b, 4., 4., ENTRY - 8., ENTRY - 8.) };
         self.card(ui, ("entry", n, &c.uri), b, c, self.card_target(c), (art, false), |d, ui, r, h| {
             let (b, art) = (b.translate(raised(ui, h)), art.translate(raised(ui, h)));
-            ui.painter().fill(b, if flat { 4. } else { 10. }, Color::white(if flat { 0.1 + 0.1 * h } else { 0.07 + 0.06 * h }));
+            if css::edgerunners() {
+                ui_kit::card(ui, r.id, b, d.look.radius.min(8.), h.max(if on { 0.6 } else { 0. }));
+            } else {
+                ui.painter().fill(b, if flat { 4. } else { 10. }, Color::white(if flat { 0.1 + 0.1 * h } else { 0.07 + 0.06 * h }));
+            }
             // Square for artists too, so a grid of these keeps one left edge.
             d.cover(ui, art, &c.art, false, fallback(c));
             let w = b.width() - 82. - 44. * h.max(on as u8 as f32);
