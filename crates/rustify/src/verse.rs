@@ -162,6 +162,8 @@ impl Desk {
         self.verse_in(ui, a, song, pos, false, Some(open))
     }
     fn verse_in(&mut self, ui: &mut Ui, a: Rect, song: &Track, pos: u64, big: bool, card: Option<bool>) {
+        let console = css::edgerunners() && card.is_none();
+        let a = if console { edgerunners::lyrics_console(ui, a, self.look.radius, &self.extra) } else { a };
         let key = Route::Lyrics(song.uri.clone());
         if song.uri.starts_with("spotify:track:") {
             self.ensure(&key)
@@ -222,8 +224,9 @@ impl Desk {
         let full = a.height() - if card.is_some() { 0. } else { 34. };
         let panel = css::apple() && !big;
         let focus = if card.is_some() { 0.5 } else if music { 0.36 } else if panel { 0.3 } else { 0.5 };
-        let wrap = laid_width * if big { 0.83 } else { 0.90 };
-        let style = TextStyle::new(size).weight(Weight::Bold).wrap(wrap).align(if centered {
+        let wrap = laid_width * if big { 0.83 } else if console { 0.86 } else { 0.90 };
+        let weight = if console { Weight::Semibold } else { Weight::Bold };
+        let style = TextStyle::new(size).weight(weight).wrap(wrap).align(if centered {
             TextAlign::Center
         } else if l.is_rtl {
             TextAlign::Right
@@ -271,6 +274,12 @@ impl Desk {
                 return false;
             }
             let active = if synced { laid.partition_point(|r| r.0.from <= now).checked_sub(1) } else { None };
+            let signal = console.then(|| {
+                let color = edgerunners::lyric_highlight(&self.extra);
+                let split = edgerunners::lyrics_glitch(ui.ctx, id.with("line-signal"), active, new_view, &self.extra);
+                let glow = self.extra.theme_number("panel-glow") / 100.;
+                (color, split, glow)
+            });
             let fade = (b.height() * 0.22).min(size * 2.7);
             // Dots take no room before and after their time.
             let height = |n: usize| if laid[n].0.line.is_some() || active == Some(n) { laid[n].1 } else { 0. };
@@ -320,7 +329,7 @@ impl Desk {
             let mut next = laid.get(active.map_or(0, |n| n + 1)).map(|r| r.0.from.saturating_sub(now).max(1));
             let mut wake = |ms: u64| next = Some(next.map_or(ms, |n| n.min(ms)));
             // Two bars next to each other, that of the page and one here, are one too many.
-            ScrollArea::new().id("lines").speed(motion::speed(Move::Lyrics)).bars(!css::apple()).height(b.height()).fade(if card.is_some() { 6. } else if css::apple() { fade * 0.5 } else { fade }, if card.is_some() { 44. } else { fade }).show(ui, |ui| {
+            ScrollArea::new().id("lines").speed(motion::speed(Move::Lyrics)).bars(!css::apple()).height(b.height()).fade(if console { 0. } else if card.is_some() { 6. } else if css::apple() { fade * 0.5 } else { fade }, if console { 0. } else if card.is_some() { 44. } else { fade }).show(ui, |ui| {
                 ui.spacing = 0.;
                 ui.space(lead);
                 for (n, (line, full)) in laid.iter().enumerate() {
@@ -329,6 +338,9 @@ impl Desk {
                     let r = row(ui, if line.line.is_some() { *full } else { full * lit });
                     if !ui.clip.intersects(&r) {
                         continue;
+                    }
+                    if let Some((color, split, glow)) = signal.filter(|_| on && line.line.is_some()) {
+                        edgerunners::lyric_signal(ui, r.shrink2(vec2(0., pad * 0.25)), color, split, glow, l.is_rtl);
                     }
                     let distance = ((r.center().y - b.center().y) / b.height()).abs();
                     let shade = |sung: bool, h: f32| {
@@ -354,9 +366,9 @@ impl Desk {
                         if centered {
                             b.center().x
                         } else if l.is_rtl {
-                            b.right() - 8.
+                            b.right() - if console { 12. } else { 8. }
                         } else {
-                            b.left() + 6.
+                            b.left() + if console { 12. } else { 6. }
                         },
                         r.center().y,
                     );
@@ -415,10 +427,17 @@ impl Desk {
                         let origin = vec2(origin.x, vr.center().y);
                         let left = |x: &TextLayout| origin.x - x.size.x * if centered { 0.5 } else if l.is_rtl { 1. } else { 0. };
                         let at = vec2(left(&main), vr.center().y - height * 0.5);
-                        let scale = 1. + if self.extra.reduce { 0. } else { lit * if flat { 0.07 } else if big { 0.12 } else { 0.065 } };
+                        let scale = if console {
+                            1. + if self.extra.reduce { on as u8 as f32 } else { lit } * 0.045
+                        } else {
+                            1. + if self.extra.reduce { 0. } else { lit * if flat { 0.07 } else if big { 0.12 } else { 0.065 } }
+                        };
                         let dim = shade(active.is_some_and(|x| n < x), h);
-                        let white = if css::edgerunners() { text_color() } else { WHITE };
+                        let white = signal.map_or_else(|| if css::edgerunners() { text_color() } else { WHITE }, |(color, ..)| color);
                         let bright = dim.lerp(white, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
+                        if let Some((color, split, glow)) = signal.filter(|_| on) {
+                            edgerunners::lyric_afterimage(ui, at, &main, origin, scale, color, glow, split);
+                        }
                         // The last letters settle while the next line begins.
                         if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                             let mut looks = looks(vwords, text, &main, now, l.is_rtl, mode == LyricMode::Word);

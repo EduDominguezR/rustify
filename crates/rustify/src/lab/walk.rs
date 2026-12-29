@@ -7923,7 +7923,13 @@ async fn edgerunners_transport_and_panels() {
         w.click("Glitch on interaction");
         w.wait().await;
         assert_eq!(w.desk_ref().extra.theme_switch("glitch"), !before);
+        w.scroll_to("Yellow", 260.).await;
+        w.click("Yellow");
+        w.wait().await;
+        assert_eq!(w.desk_ref().extra.theme_choice("lyrics-highlight"), "Yellow");
         w.save(&format!("edgerunners-{tag}-appearance"));
+        w.desk().extra.set_theme_setting("lyrics-highlight", None);
+        w.desk().extra.set_theme_setting("glitch", None);
     }
 }
 

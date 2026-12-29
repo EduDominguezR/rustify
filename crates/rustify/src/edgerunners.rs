@@ -3,15 +3,18 @@ use super::*;
 use appearance::Setting;
 use rust_glass::{geometry::lerp, paint::Painter};
 use shell::{INSPECTOR_MAX, PAGE_MIN, RAIL, SLIDE};
+use std::rc::Rc;
 
 pub const EDGERUNNERS_SETTINGS: &[Setting] = &[
     Setting::switch("glitch", "Glitch on interaction", true),
     Setting::choice("neon", "Neon intensity", &["Low", "Medium", "High"]),
     Setting::slider("panel-glow", "Panel glow", (0., 100.), 40., "%").note("Adjusts the glow along the transport edge."),
+    Setting::choice("lyrics-highlight", "Lyrics highlight", &["Cyan", "Yellow"]),
 ];
 
 const NAV: f32 = 44.;
 pub const PAGE_PAD: f32 = 16.;
+const GLITCH_SECONDS: f64 = 0.20;
 
 fn fits_inspector(screen: Rect, width: f32, gap: f32) -> bool {
     screen.width() >= RAIL + PAGE_MIN + width + 4. * gap
@@ -28,6 +31,125 @@ pub fn face(p: &mut Painter<'_>, area: Rect, radius: f32, t: css::CustomTheme) {
     let opacity = t.surface_opacity.unwrap_or(1.);
     p.gradient(area, cut(radius), top.fade(opacity), bottom.fade(opacity), vec2(0., 1.));
     p.stroke(area, cut(radius), 1., border.fade(opacity))
+}
+
+fn neon(extra: &Extras) -> f32 {
+    match extra.theme_choice("neon") {
+        "High" => 1.,
+        "Medium" => 0.72,
+        _ => 0.46,
+    }
+}
+
+fn pulse(ctx: &mut Context, id: Id, enabled: bool, trigger: bool) -> f32 {
+    if !enabled || ctx.theme.reduce_motion {
+        ctx.set(id, None::<f64>);
+        return 0.;
+    }
+    if trigger {
+        ctx.set(id, Some(ctx.time));
+    }
+    let end = ctx.try_get::<Option<f64>>(id).flatten().map_or(0., |at| at + GLITCH_SECONDS);
+    let left = ((end - ctx.time) / GLITCH_SECONDS).clamp(0., 1.) as f32;
+    if left > 0. {
+        ctx.request_repaint();
+    }
+    left
+}
+
+fn rim(p: &mut Painter<'_>, area: Rect, radius: f32, color: Color) {
+    p.stroke(area.shrink(0.5), cut((radius - 0.5).max(0.)), 1., color)
+}
+
+fn console_color() -> Color {
+    let t = css::active();
+    t.panel.or(t.surface_bg).unwrap_or(Color::BLACK)
+}
+
+pub fn lyrics_console(ui: &mut Ui, area: Rect, radius: f32, extra: &Extras) -> Rect {
+    let color = console_color();
+    let accent = accent_color();
+    let mut p = ui.painter();
+    let mask = p.add_mask(area, cut(radius), false, Default::default());
+    p.with_mask(mask, |p| {
+        p.fill(area, 0., Color { a: 1., ..color });
+        let grid = accent.fade(0.035 * neon(extra));
+        const GRID: f32 = 24.;
+        for n in 1..(area.width() / GRID) as usize + 1 {
+            let x = area.left() + n as f32 * GRID;
+            p.line(vec2(x, area.top()), vec2(x, area.bottom()), 1., grid);
+        }
+        for n in 1..(area.height() / GRID) as usize + 1 {
+            let y = area.top() + n as f32 * GRID;
+            p.line(vec2(area.left(), y), vec2(area.right(), y), 1., grid);
+        }
+    });
+    rim(&mut p, area, radius, accent.fade(0.72 * neon(extra)));
+    let header = tr("Lyrics");
+    let title = if header.is_ascii() {
+        header.to_ascii_uppercase().chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" ")
+    } else {
+        header.to_owned()
+    };
+    let area = area.shrink(8.);
+    let style = TextStyle::new(12.).mono().weight(Weight::Semibold);
+    if let Some(title) = fitted(ui, &title, &style, area.width() - 20.) {
+        let title = ui.layout_text(&title, &style);
+        ui.painter().text(area.min + vec2(8., 2.), &title, muted_color());
+    }
+    let y = area.top() + 20.;
+    ui.painter().line(vec2(area.left() + 4., y), vec2(area.right() - 4., y), 1., accent.fade(0.48 * neon(extra)));
+    Rect { min: vec2(area.left(), y + 3.), ..area }
+}
+
+pub fn lyric_highlight(extra: &Extras) -> Color {
+    let theme = css::active();
+    let cyan = accent_color();
+    let yellow = theme.play_bg.unwrap_or(cyan);
+    let choices = if extra.theme_choice("lyrics-highlight") == "Yellow" { [yellow, cyan] } else { [cyan, yellow] };
+    let bg = console_color().lerp(cyan, 0.035);
+    choices.into_iter().find(|c| c.a >= 0.99 && themes::contrast(*c, bg) >= 4.5).unwrap_or_else(text_color)
+}
+
+pub fn lyrics_glitch(ctx: &mut Context, id: Id, active: Option<usize>, fresh: bool, extra: &Extras) -> f32 {
+    let previous = ctx.try_get::<Option<usize>>(id).flatten();
+    ctx.set(id, active);
+    let changed = !fresh && previous.is_some() && active != previous;
+    pulse(ctx, id.with("pulse"), !fresh && active.is_some() && extra.theme_switch("glitch"), changed)
+}
+
+pub fn lyric_signal(ui: &mut Ui, line: Rect, color: Color, split: f32, glow: f32, rtl: bool) {
+    let mut p = ui.painter();
+    let (x, dir) = if rtl { (line.right() - 2., -1.) } else { (line.left() + 2., 1.) };
+    let (top, bottom) = (line.top() + 2., line.bottom() - 2.);
+    p.line(vec2(x, top), vec2(x, bottom), 5., color.fade(0.45 * glow));
+    p.line(vec2(x, top), vec2(x, bottom), 1., color);
+    if split > 0. {
+        let y = lerp(bottom, top, split);
+        let width = (line.width() * 0.16).min(32.);
+        let shift = 8. * split;
+        p.line(vec2(x + dir * shift, y), vec2(x + dir * (shift + width), y), 1., accent_color().fade(split));
+        p.line(vec2(x + dir * 2., y + 2.), vec2(x + dir * (2. + width), y + 2.), 1., css::edgerunners_signal().fade(split));
+    }
+}
+
+pub fn lyric_afterimage(ui: &mut Ui, at: Vec2, layout: &Rc<rust_glass::text::TextLayout>, origin: Vec2, scale: f32, color: Color, glow: f32, split: f32) {
+    let clip = ui.clip;
+    let mut p = ui.painter();
+    if glow > 0. {
+        p.text_scaled(at + vec2(1., 1.), layout, color.fade(0.34 * glow), scale, origin + vec2(1., 1.));
+    }
+    if split > 0. {
+        let y = at.y + layout.size.y * (0.2 + 0.55 * (1. - split));
+        let strip = rect(clip.left(), y, clip.width(), 3.);
+        let mask = p.add_mask(strip, 0., false, Default::default());
+        p.with_mask(mask, |p| {
+            for (shift, color) in [(5., accent_color()), (-5., css::edgerunners_signal())] {
+                let delta = vec2(shift * split, 0.);
+                p.text_scaled(at + delta, layout, color.fade(0.65 * split), scale, origin + delta);
+            }
+        });
+    }
 }
 
 pub fn segments(control: Segmented<'_>) -> Segmented<'_> {
@@ -143,7 +265,11 @@ impl Desk {
             panel(ctx, "mix-panel", mix.now, t.radius, 0., 1. - expand, |ui| self.mix_panel(ui));
         }
         if pane > 0.001 {
-            panel(ctx, "inspector", inspector, t.radius, 16., 1., |ui| self.inspector(ui));
+            panel(ctx, "inspector", inspector, t.radius, 16., 1., |ui| {
+                let color = if self.v.last_pane == Pane::Lyrics { accent_color() } else { css::edgerunners_signal() };
+                rim(&mut ui.painter(), inspector, t.radius, color.fade(neon(&self.extra) * pane));
+                self.inspector(ui)
+            });
         }
         self.inspector_edge(ctx, inspector, resize, max);
         self.recent_searches(ctx);
@@ -156,33 +282,28 @@ impl Desk {
     }
 
     fn transport_edge(&self, ctx: &mut Context, bar: Rect, nav: Rect, shown: f32) {
-        let neon = match self.extra.theme_choice("neon") {
-            "High" => 1.,
-            "Medium" => 0.72,
-            _ => 0.46,
-        };
+        let neon = neon(&self.extra);
         let glow = self.extra.theme_number("panel-glow") / 100.;
         let id = Id::new("edgerunners-transport-edge");
-        let offset = if self.extra.theme_switch("glitch") && !ctx.theme.reduce_motion {
-            if pressed_button(ctx).is_some_and(|r| bar.union(nav).contains(r.center())) {
-                ctx.set(id, Spring::new(1.));
-            }
-            ctx.animate(id, 0., Tuning::new(0.19, 1.)).clamp(0., 1.)
-        } else {
-            ctx.set(id, Spring::new(0.));
-            0.
-        };
+        let pressed = pressed_button(ctx).is_some_and(|r| bar.union(nav).contains(r.center()));
+        let route = Id::new(&self.route);
+        let changed = ctx.try_get::<Id>(id.with("route")).is_some_and(|old| old != route);
+        ctx.set(id.with("route"), route);
+        let offset = pulse(ctx, id, self.extra.theme_switch("glitch"), pressed || changed);
         let r = self.look.radius.min(bar.height() * 0.5);
         let start = vec2(bar.right() - r - 48., bar.top() + 1.);
         let end = vec2(bar.right() - r, start.y);
         let accent = accent_color();
         let layer = ctx.layer(id, Order::Bar);
         let mut p = ctx.painter(layer, bar);
+        rim(&mut p, bar, self.look.radius, accent.fade(0.42 * neon * shown));
         p.line(start, end, 7., accent.fade(0.25 * glow * neon * shown));
         p.line(start, end, 1., accent.fade(neon * shown));
         if offset > 0.01 {
             let shift = vec2(-8. * offset, 4.);
-            p.line(start + shift, end + shift, 1., css::edgerunners_selection().fade(offset * neon * shown));
+            p.line(start + shift, end + shift, 1., css::edgerunners_signal().fade(offset * neon * shown));
+            let other = vec2(shift.x * -0.5, 2.);
+            p.line(start + other, end + other, 1., accent.fade(offset * neon * shown));
         }
     }
 }
@@ -194,4 +315,39 @@ fn the_inspector_only_docks_if_the_page_keeps_its_width() {
     let wide = RAIL + PAGE_MIN + side + 4. * gap;
     assert!(!fits_inspector(rect(0., 0., wide - 1., 540.), side, gap));
     assert!(fits_inspector(rect(0., 0., wide, 540.), side, gap));
+}
+
+#[test]
+fn lyrics_glitch_ends_without_another_repaint_and_respects_reduced_motion() {
+    let mut ctx = Context::new();
+    let extra = Extras { skin: Some(Skin::Edgerunners), ..Default::default() };
+    let id = Id::new("test-lyrics");
+    for (time, active, fresh, reduce, moving) in [
+        (1., 0, true, false, false),
+        (1.1, 1, false, false, true),
+        (1.25, 1, false, false, true),
+        (1.31, 1, false, false, false),
+        (1.4, 2, false, true, false),
+    ] {
+        ctx.begin_frame(vec2(760., 540.), 1., time, &[]);
+        ctx.theme.reduce_motion = reduce;
+        let t = lyrics_glitch(&mut ctx, id, Some(active), fresh, &extra);
+        assert_eq!(t > 0., moving);
+        assert_eq!(ctx.wants_repaint(), moving);
+        ctx.end_frame();
+    }
+}
+
+#[test]
+fn lyrics_highlight_follows_the_setting_and_preserves_contrast() {
+    css::set_skin(Skin::Edgerunners);
+    let mut extra = Extras { skin: Some(Skin::Edgerunners), ..Default::default() };
+    assert_eq!(lyric_highlight(&extra), accent_color());
+    extra.set_theme_setting("lyrics-highlight", Some("Yellow".into()));
+    assert_eq!(Some(lyric_highlight(&extra)), css::active().play_bg);
+    let custom = css::CustomTheme { play_bg: Some(Color::BLACK), ..Default::default() };
+    css::set_active(custom);
+    assert_eq!(lyric_highlight(&extra), accent_color());
+    css::set_active(Default::default());
+    css::set_skin(Skin::Glass);
 }

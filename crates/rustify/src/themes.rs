@@ -201,7 +201,7 @@ fn luminance(c: Color) -> f32 {
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 /// From 1 to 21, as the accessibility guidelines for the web count it.
-fn contrast(a: Color, b: Color) -> f32 {
+pub(crate) fn contrast(a: Color, b: Color) -> f32 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
@@ -1556,7 +1556,7 @@ mod tests {
     #[test]
     fn edgerunners_text_is_legible_on_its_default_surfaces() {
         let t = css::resolve_in(CustomTheme::default(), Skin::Edgerunners);
-        for bg in [t.bg_top, t.surface_bg, t.surface_border].into_iter().flatten() {
+        for bg in [t.bg_top, t.panel, t.surface_bg, t.surface_border].into_iter().flatten() {
             for fg in [t.text, t.muted, t.faint, t.accent].into_iter().flatten() {
                 assert!(contrast(fg, bg) >= 4.5, "{fg:?} against {bg:?}");
             }

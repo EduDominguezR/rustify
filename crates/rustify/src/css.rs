@@ -252,6 +252,7 @@ impl CustomTheme {
             play_bg: yellow,
             play_color: base,
             icon_hover_bg: Some(Color::hex(0x7d7194).fade(0.30)),
+            panel: hex(0x120a1e),
             surface_bg: panel,
             surface_border: border,
             button_radius: Some(6.),
@@ -333,6 +334,9 @@ fn resolve_shown(own: CustomTheme) -> CustomTheme {
 pub fn resolve_in(own: CustomTheme, skin: Skin) -> CustomTheme {
     let flat = skin == Skin::Spotify;
     let mut theme = own.over(CustomTheme::of(skin));
+    if skin == Skin::Edgerunners {
+        theme.panel = own.surface_bg.or(theme.panel);
+    }
     if flat && own.bg_image.is_some() {
         // The picture is seen through all of it, so nothing is mixed with what is below.
         theme.panel = own.surface_bg.or(Some(Color::white(0.02)));
@@ -468,6 +472,15 @@ pub fn edgerunners_selection() -> Color {
     if accent == CustomTheme::edgerunners().accent { Color::hex(0xc07cff) } else { accent.unwrap_or(ACCENT) }
 }
 
+pub fn edgerunners_signal() -> Color {
+    let theme = active();
+    if theme.accent == CustomTheme::edgerunners().accent {
+        EDGERUNNERS_ALERT
+    } else {
+        theme.play_bg.unwrap_or_else(crate::ui_kit::accent_color)
+    }
+}
+
 pub fn set_skin(skin: Skin) {
     if SKIN.replace(skin) != skin {
         refresh_active()
@@ -488,7 +501,7 @@ pub fn apply_to_context(ctx: &mut Context, default_accent: Color) {
         ctx.theme.glass_tint = tint.clamp(0.0, 1.0);
     }
     // Menus and dialogs of the Spotify version go with the panels of a theme.
-    if t.panel.is_some_and(|c| c != PANEL) && ctx.theme.flat.is_some() {
+    if !edgerunners() && t.panel.is_some_and(|c| c != PANEL) && ctx.theme.flat.is_some() {
         ctx.theme.flat = t.surface_bg.map(|c| Color { a: 1., ..c }.lerp(Color::WHITE, 0.03))
     }
     if let Some(blur) = t.blur {
